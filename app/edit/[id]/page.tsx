@@ -1,17 +1,12 @@
 import { Suspense } from 'react';
 import EditorClient from './editor-client';
+import { EditorSkeleton } from '@/app/_components/skeletons';
 
 // Thin server wrapper. The client editor reads `params` (dynamic), so it lives
 // behind a Suspense boundary — required by Cache Components for prerendering.
 export default function EditPage(props: PageProps<'/edit/[id]'>) {
   return (
-    <Suspense
-      fallback={
-        <main className="mx-auto w-full max-w-3xl px-4 py-10 text-muted">
-          Loading…
-        </main>
-      }
-    >
+    <Suspense fallback={<EditorSkeleton />}>
       <EditorClient params={props.params} />
     </Suspense>
   );

@@ -5,8 +5,10 @@ import Link from 'next/link';
 import type { CallSheet, CastMember, Scene } from '@/lib/types';
 import { cacheSheet, getCachedSheet } from '@/lib/storage';
 import { cn } from '@/lib/cn';
+import { ViewerSkeleton } from '@/app/_components/skeletons';
+import { EmptyState, StatusScreen } from '@/app/_components/status-screen';
 
-type LoadStatus = 'loading' | 'ready' | 'notfound';
+type LoadStatus = 'loading' | 'ready' | 'notfound' | 'offline';
 
 // ---------------------------------------------------------------------------
 // Formatting helpers. All times are treated as the shoot's local time.
@@ -157,10 +159,10 @@ export default function ViewerClient({
         }
       } catch {
         // Network failure (offline). Keep the cached copy with a badge; if we
-        // have no cache at all, there is nothing to show.
+        // have no cache at all, say so honestly — this is not a 404.
         if (cancelled) return;
         if (cached) setOffline(true);
-        else setStatus('notfound');
+        else setStatus('offline');
       }
     })();
 
@@ -220,25 +222,34 @@ export default function ViewerClient({
   }, [selectedCast, sheet]);
 
   if (status === 'loading') {
+    return <ViewerSkeleton />;
+  }
+
+  if (status === 'offline') {
     return (
-      <main className="mx-auto w-full max-w-md px-4 py-10 text-muted">
-        Loading…
-      </main>
+      <StatusScreen
+        eyebrow="No connection"
+        title="Not saved on this device"
+        body="This call sheet hasn't been opened on this phone yet, so there's no saved copy to read without a signal. Open it once with a connection and it stays readable on location."
+      >
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="flex min-h-[44px] w-full items-center justify-center rounded-xl bg-accent px-5 font-semibold text-white active:scale-[0.99] hover:bg-accent-strong"
+        >
+          Try again
+        </button>
+      </StatusScreen>
     );
   }
 
   if (status === 'notfound' || !sheet) {
     return (
-      <main className="mx-auto w-full max-w-md px-4 py-10">
-        <h1 className="text-2xl font-bold">Call sheet not found</h1>
-        <p className="mt-2 text-muted">
-          It may have been removed, or you&apos;re offline with no saved copy on
-          this device.
-        </p>
-        <Link href="/" className="mt-4 inline-block font-semibold text-accent">
-          ← Back to all call sheets
-        </Link>
-      </main>
+      <StatusScreen
+        eyebrow="Not found"
+        title="Call sheet not found"
+        body="This sheet has been removed, or the link is wrong. Ask the AD to re-share it."
+      />
     );
   }
 
@@ -285,7 +296,7 @@ export default function ViewerClient({
                 href={shoot.locationMapUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="font-medium text-accent underline underline-offset-2"
+                className="inline-flex min-h-[44px] items-center font-medium text-accent underline underline-offset-2"
               >
                 {shoot.location}
               </a>
@@ -322,7 +333,7 @@ export default function ViewerClient({
               <button
                 type="button"
                 onClick={clearSelection}
-                className="text-sm font-semibold text-accent"
+                className="-mr-2 inline-flex min-h-[44px] items-center px-2 text-sm font-semibold text-accent"
               >
                 Clear
               </button>
@@ -387,9 +398,10 @@ export default function ViewerClient({
         </h2>
 
         {timeline.length === 0 ? (
-          <p className="rounded-xl border border-border bg-surface px-5 py-8 text-center text-muted">
-            Nothing scheduled yet.
-          </p>
+          <EmptyState
+            title="Nothing scheduled yet"
+            hint="Scenes and cast call times will appear here as soon as the AD adds them."
+          />
         ) : (
           <ul className="flex flex-col gap-3">
             {timeline.map((item) => {
@@ -493,7 +505,7 @@ export default function ViewerClient({
       <footer className="mt-8 border-t border-border pt-5">
         <Link
           href={`/s/${id}/report`}
-          className="font-semibold text-accent"
+          className="inline-flex min-h-[44px] items-center font-semibold text-accent"
         >
           Open full report →
         </Link>

@@ -5,8 +5,10 @@ import Link from 'next/link';
 import type { CallSheet, DailyReportRow } from '@/lib/types';
 import { cacheSheet, getCachedSheet } from '@/lib/storage';
 import { downloadCsv, slugify, toCsv, type CsvCell } from '@/lib/csv';
+import { ReportSkeleton } from '@/app/_components/skeletons';
+import { EmptyState, StatusScreen } from '@/app/_components/status-screen';
 
-type LoadStatus = 'loading' | 'ready' | 'notfound';
+type LoadStatus = 'loading' | 'ready' | 'notfound' | 'offline';
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIME_RE = /^(\d{1,2}):(\d{2})$/;
@@ -129,7 +131,7 @@ export default function ReportClient({
       } catch {
         if (cancelled) return;
         if (cached) setOffline(true);
-        else setStatus('notfound');
+        else setStatus('offline');
       }
     })();
 
@@ -152,25 +154,36 @@ export default function ReportClient({
   }
 
   if (status === 'loading') {
+    return <ReportSkeleton />;
+  }
+
+  if (status === 'offline') {
     return (
-      <main className="mx-auto w-full max-w-3xl px-4 py-10 text-muted">
-        Loading…
-      </main>
+      <StatusScreen
+        width="3xl"
+        eyebrow="No connection"
+        title="Not saved on this device"
+        body="This report hasn't been opened on this phone yet, so there's no saved copy to read without a signal."
+      >
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="flex min-h-[44px] w-full items-center justify-center rounded-xl bg-accent px-5 font-semibold text-white active:scale-[0.99] hover:bg-accent-strong"
+        >
+          Try again
+        </button>
+      </StatusScreen>
     );
   }
 
   if (status === 'notfound' || !sheet) {
     return (
-      <main className="mx-auto w-full max-w-3xl px-4 py-10">
-        <h1 className="text-2xl font-bold">Report not found</h1>
-        <p className="mt-2 text-muted">
-          That call sheet may have been removed, or you&apos;re offline with no
-          saved copy on this device.
-        </p>
-        <Link href="/" className="mt-4 inline-block font-semibold text-accent">
-          ← Back to all call sheets
-        </Link>
-      </main>
+      <StatusScreen
+        width="3xl"
+        eyebrow="Not found"
+        title="Report not found"
+        body="That call sheet has been removed, or the link is wrong."
+      />
     );
   }
 
@@ -183,7 +196,10 @@ export default function ReportClient({
     <main className="mx-auto w-full max-w-3xl px-4 pb-16 pt-6">
       {/* Toolbar — screen only. */}
       <div className="no-print mb-5 flex flex-wrap items-center justify-between gap-3">
-        <Link href={`/s/${id}`} className="font-semibold text-accent">
+        <Link
+          href={`/s/${id}`}
+          className="inline-flex min-h-[44px] items-center font-semibold text-accent"
+        >
           ← Call sheet
         </Link>
         <div className="flex w-full gap-2 sm:w-auto">
@@ -266,19 +282,17 @@ export default function ReportClient({
           </h2>
 
           {rows.length === 0 ? (
-            <div className="rounded-xl border border-border bg-background/60 px-5 py-8 text-center">
-              <p className="font-medium">No report rows yet</p>
-              <p className="mt-1 text-muted">
-                Fill in the Daily report section of the editor — or pull the
-                rows straight from the scene list.
-              </p>
+            <EmptyState
+              title="No report rows yet"
+              hint="Fill in the Daily report section of the editor — or pull the rows straight from the scene list."
+            >
               <Link
                 href={`/edit/${id}`}
-                className="no-print mt-3 inline-block font-semibold text-accent"
+                className="no-print inline-flex min-h-[44px] items-center font-semibold text-accent"
               >
                 Open the editor →
               </Link>
-            </div>
+            </EmptyState>
           ) : (
             <>
               {/* Table at sm and up (and always on paper). */}

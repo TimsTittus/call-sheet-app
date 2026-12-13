@@ -13,6 +13,8 @@ import type {
   ShootDay,
 } from '@/lib/types';
 import { cacheSheet, getCachedSheet, saveLocalSheetMeta } from '@/lib/storage';
+import { EditorSkeleton } from '@/app/_components/skeletons';
+import { EmptyState, StatusScreen } from '@/app/_components/status-screen';
 
 const inputBase =
   'w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-base text-foreground placeholder:text-muted/60 focus:border-accent';
@@ -74,9 +76,9 @@ export default function EditorClient({
   const { id } = use(params);
 
   const [sheet, setSheet] = useState<CallSheet | null>(null);
-  const [status, setStatus] = useState<'loading' | 'ready' | 'notfound'>(
-    'loading'
-  );
+  const [status, setStatus] = useState<
+    'loading' | 'ready' | 'notfound' | 'offline'
+  >('loading');
   const [saving, setSaving] = useState(false);
   // The daily report is folded away until the AD needs it (or already has one).
   const [reportOpen, setReportOpen] = useState(false);
@@ -95,11 +97,14 @@ export default function EditorClient({
     (async () => {
       const cached = getCachedSheet(id);
       let server: CallSheet | null = null;
+      // Tracks *why* there is no server copy: a dead network and a deleted
+      // sheet need different words on screen.
+      let networkFailed = false;
       try {
         const res = await fetch(`/api/sheets/${id}`);
         if (res.ok) server = (await res.json()) as CallSheet;
       } catch {
-        // offline — fall back to cache below
+        networkFailed = true;
       }
       if (cancelled) return;
 
@@ -113,7 +118,7 @@ export default function EditorClient({
         setReportOpen(reportHasContent(chosen));
         setStatus('ready');
       } else {
-        setStatus('notfound');
+        setStatus(networkFailed ? 'offline' : 'notfound');
       }
     })();
     return () => {
@@ -341,24 +346,36 @@ export default function EditorClient({
   }
 
   if (status === 'loading') {
+    return <EditorSkeleton />;
+  }
+
+  if (status === 'offline') {
     return (
-      <main className="mx-auto w-full max-w-3xl px-4 py-10 text-muted">
-        Loading…
-      </main>
+      <StatusScreen
+        width="3xl"
+        eyebrow="No connection"
+        title="Not saved on this device"
+        body="This call sheet hasn't been opened on this device yet, so there's no local copy to edit. Reconnect to load it."
+      >
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="flex min-h-[44px] w-full items-center justify-center rounded-xl bg-accent px-5 font-semibold text-white active:scale-[0.99] hover:bg-accent-strong"
+        >
+          Try again
+        </button>
+      </StatusScreen>
     );
   }
 
   if (status === 'notfound' || !sheet) {
     return (
-      <main className="mx-auto w-full max-w-3xl px-4 py-10">
-        <h1 className="text-2xl font-bold">Call sheet not found</h1>
-        <p className="mt-2 text-muted">
-          It may have been removed, or you&apos;re offline with no cached copy.
-        </p>
-        <Link href="/" className="mt-4 inline-block font-semibold text-accent">
-          ← Back to all call sheets
-        </Link>
-      </main>
+      <StatusScreen
+        width="3xl"
+        eyebrow="Not found"
+        title="Call sheet not found"
+        body="This sheet has been removed, or the link is wrong."
+      />
     );
   }
 
@@ -368,7 +385,10 @@ export default function EditorClient({
   return (
     <main className="mx-auto w-full max-w-3xl px-4 pb-28 pt-6">
       <div className="mb-5 flex items-center justify-between">
-        <Link href="/" className="font-semibold text-accent">
+        <Link
+          href="/"
+          className="inline-flex min-h-[44px] items-center font-semibold text-accent"
+        >
           ← All sheets
         </Link>
         <span className="text-sm text-muted">v{sheet.version}</span>
@@ -453,14 +473,17 @@ export default function EditorClient({
           <button
             type="button"
             onClick={addScene}
-            className="rounded-lg border border-accent px-3 py-2 font-semibold text-accent active:scale-[0.98]"
+            className="min-h-[44px] rounded-lg border border-accent px-3 font-semibold text-accent active:scale-[0.98]"
           >
             + Add scene
           </button>
         </div>
 
         {scenes.length === 0 ? (
-          <p className="text-muted">No scenes yet.</p>
+          <EmptyState
+            title="No scenes yet"
+            hint="Add the day's scenes — number, description and the time you plan to shoot them."
+          />
         ) : (
           <ul className="flex flex-col gap-4">
             {scenes.map((sc) => (
@@ -579,14 +602,17 @@ export default function EditorClient({
           <button
             type="button"
             onClick={addCast}
-            className="rounded-lg border border-accent px-3 py-2 font-semibold text-accent active:scale-[0.98]"
+            className="min-h-[44px] rounded-lg border border-accent px-3 font-semibold text-accent active:scale-[0.98]"
           >
             + Add cast
           </button>
         </div>
 
         {cast.length === 0 ? (
-          <p className="text-muted">No cast yet.</p>
+          <EmptyState
+            title="No cast yet"
+            hint="Add each performer and their individual call time. They can tap “that’s me” on the shared link."
+          />
         ) : (
           <ul className="flex flex-col gap-4">
             {cast.map((c) => (
@@ -714,10 +740,10 @@ export default function EditorClient({
             </div>
 
             {report.rows.length === 0 ? (
-              <p className="text-muted">
-                No report rows yet. Pull them from the scene list, or add one by
-                hand.
-              </p>
+              <EmptyState
+                title="No report rows yet"
+                hint="Pull them from the scene list, or add one by hand as you shoot."
+              />
             ) : (
               <ul className="flex flex-col gap-4">
                 {report.rows.map((row) => (
@@ -845,7 +871,7 @@ export default function EditorClient({
 
             <Link
               href={`/s/${id}/report`}
-              className="mt-4 inline-block font-semibold text-accent"
+              className="mt-4 inline-flex min-h-[44px] items-center font-semibold text-accent"
             >
               Open the report view →
             </Link>

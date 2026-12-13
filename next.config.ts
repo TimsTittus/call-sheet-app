@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
+import { withSerwist } from "@serwist/turbopack";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
@@ -14,4 +14,6 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// withSerwist marks esbuild as a server-external package so the service-worker
+// route can bundle `app/sw.ts` at build time.
+export default withSerwist(nextConfig);
