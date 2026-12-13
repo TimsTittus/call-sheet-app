@@ -49,3 +49,82 @@ body {
   outline-offset: 2px;
   border-radius: 6px;
 }
+
+/* ---------------------------------------------------------------------------
+   Print / Save-as-PDF — used by the Daily Production Report (/s/[id]/report).
+   The handoff to the editor is a single-purpose sheet of paper: no nav, no
+   buttons, no cards — just the report, with the table repeated across pages.
+   These rules sit outside @layer, so they win over Tailwind utilities.
+   --------------------------------------------------------------------------- */
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  :root {
+    --background: #ffffff;
+    --surface: #ffffff;
+    --border: #999999;
+    --muted: #333333;
+  }
+
+  html,
+  body {
+    background: #ffffff;
+    font-size: 11pt;
+  }
+
+  /* Anything interactive or navigational opts out of the printed page. */
+  .no-print {
+    display: none !important;
+  }
+
+  /* Print the table even from a phone-width viewport. */
+  .dpr-cards {
+    display: none !important;
+  }
+  .dpr-table-wrap {
+    display: block !important;
+    overflow: visible !important;
+  }
+
+  .dpr-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .dpr-table th,
+  .dpr-table td {
+    border: 1px solid #999999;
+    padding: 5px 7px;
+    text-align: left;
+    vertical-align: top;
+  }
+  /* Repeat the header row at the top of every printed page. */
+  .dpr-table thead {
+    display: table-header-group;
+  }
+  .dpr-table tr {
+    break-inside: avoid;
+  }
+
+  .dpr-media {
+    border: 2px solid #000000 !important;
+    background: #ffffff !important;
+  }
+  /* The media label is accent-blue on screen; on paper everything is ink. */
+  .dpr-media p:first-child {
+    color: #000000 !important;
+  }
+
+  .dpr-keep {
+    break-inside: avoid;
+  }
+
+  /* Flatten the on-screen card chrome. */
+  .dpr {
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+}

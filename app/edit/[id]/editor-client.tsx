@@ -6,6 +6,8 @@ import { nanoid } from 'nanoid';
 import type {
   CallSheet,
   CastMember,
+  DailyReport,
+  DailyReportRow,
   Scene,
   SceneStatus,
   ShootDay,
@@ -16,6 +18,38 @@ const inputBase =
   'w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-base text-foreground placeholder:text-muted/60 focus:border-accent';
 const labelBase = 'block text-sm font-medium text-muted mb-1';
 const SCENE_STATUSES: SceneStatus[] = ['scheduled', 'shot', 'cut'];
+
+/** A report that exists but holds nothing — the base every patch spreads over. */
+const BLANK_REPORT: DailyReport = {
+  rows: [],
+  hardDiskNumber: '',
+  generalRemarks: '',
+};
+
+/** Stored sheets are plain JSON, so normalise the report before editing it. */
+function reportOf(sheet: CallSheet): DailyReport {
+  return { ...BLANK_REPORT, ...sheet.dailyReport };
+}
+
+/** True when the sheet already carries report data worth showing unfolded. */
+function reportHasContent(sheet: CallSheet): boolean {
+  const r = reportOf(sheet);
+  return (
+    r.rows.length > 0 ||
+    r.hardDiskNumber.trim() !== '' ||
+    (r.generalRemarks ?? '').trim() !== ''
+  );
+}
+
+function blankReportRow(): DailyReportRow {
+  return {
+    id: nanoid(6),
+    sceneNumber: '',
+    description: '',
+    artists: '',
+    shotNumber: '',
+  };
+}
 
 function Field({
   label,
@@ -44,6 +78,8 @@ export default function EditorClient({
     'loading'
   );
   const [saving, setSaving] = useState(false);
+  // The daily report is folded away until the AD needs it (or already has one).
+  const [reportOpen, setReportOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -74,6 +110,7 @@ export default function EditorClient({
 
       if (chosen) {
         setSheet(chosen);
+        setReportOpen(reportHasContent(chosen));
         setStatus('ready');
       } else {
         setStatus('notfound');
@@ -170,7 +207,105 @@ export default function EditorClient({
       s ? { ...s, cast: s.cast.filter((c) => c.id !== cid) } : s
     );
 
+  const patchReport = (patch: Partial<DailyReport>) =>
+    setSheet((s) =>
+      s ? { ...s, dailyReport: { ...reportOf(s), ...patch } } : s
+    );
+
+  const addReportRow = () =>
+    setSheet((s) => {
+      if (!s) return s;
+      const report = reportOf(s);
+      return {
+        ...s,
+        dailyReport: { ...report, rows: [...report.rows, blankReportRow()] },
+      };
+    });
+
+  const updateReportRow = (rid: string, patch: Partial<DailyReportRow>) =>
+    setSheet((s) => {
+      if (!s) return s;
+      const report = reportOf(s);
+      return {
+        ...s,
+        dailyReport: {
+          ...report,
+          rows: report.rows.map((r) => (r.id === rid ? { ...r, ...patch } : r)),
+        },
+      };
+    });
+
+  const removeReportRow = (rid: string) =>
+    setSheet((s) => {
+      if (!s) return s;
+      const report = reportOf(s);
+      return {
+        ...s,
+        dailyReport: {
+          ...report,
+          rows: report.rows.filter((r) => r.id !== rid),
+        },
+      };
+    });
+
   // ----- actions -----
+
+  /**
+   * Pre-fill report rows from the scene list so the AD doesn't retype the day.
+   * Scenes already present in the report are skipped (matched on scene number,
+   * or on description for scenes with no number), so it is safe to press again
+   * after adding scenes. Rows are computed outside the state updater so the
+   * toast and the generated ids stay correct if React re-runs the updater.
+   */
+  function pullFromScenes() {
+    if (!sheet) return;
+
+    const report = reportOf(sheet);
+    const seenNumbers = new Set(
+      report.rows
+        .map((r) => r.sceneNumber.trim().toLowerCase())
+        .filter((n) => n !== '')
+    );
+    const seenDescriptions = new Set(
+      report.rows
+        .filter((r) => r.sceneNumber.trim() === '')
+        .map((r) => r.description.trim().toLowerCase())
+        .filter((d) => d !== '')
+    );
+
+    const added: DailyReportRow[] = [];
+    for (const sc of sheet.scenes) {
+      const number = sc.number.trim();
+      const description = sc.description.trim();
+      if (number) {
+        if (seenNumbers.has(number.toLowerCase())) continue;
+        seenNumbers.add(number.toLowerCase());
+      } else if (description) {
+        if (seenDescriptions.has(description.toLowerCase())) continue;
+        seenDescriptions.add(description.toLowerCase());
+      } else {
+        continue; // a blank scene has nothing to pull
+      }
+      added.push({ ...blankReportRow(), sceneNumber: number, description });
+    }
+
+    if (added.length === 0) {
+      flashToast(
+        sheet.scenes.length === 0
+          ? 'No scenes to pull from'
+          : 'Scenes are already in the report'
+      );
+      return;
+    }
+
+    setSheet((s) => {
+      if (!s) return s;
+      const r = reportOf(s);
+      return { ...s, dailyReport: { ...r, rows: [...r.rows, ...added] } };
+    });
+    flashToast(`Added ${added.length} row${added.length === 1 ? '' : 's'}`);
+  }
+
   async function save() {
     if (!sheet) return;
     setSaving(true);
@@ -228,6 +363,7 @@ export default function EditorClient({
   }
 
   const { shoot, scenes, cast } = sheet;
+  const report = reportOf(sheet);
 
   return (
     <main className="mx-auto w-full max-w-3xl px-4 pb-28 pt-6">
@@ -508,6 +644,212 @@ export default function EditorClient({
               </li>
             ))}
           </ul>
+        )}
+      </section>
+
+      {/* Daily production report */}
+      <section className="mt-6 rounded-2xl border border-border bg-surface shadow-sm">
+        <h2>
+          <button
+            type="button"
+            onClick={() => setReportOpen((open) => !open)}
+            aria-expanded={reportOpen}
+            aria-controls="daily-report-panel"
+            className="flex min-h-[44px] w-full items-center gap-2 p-5 text-left"
+          >
+            <span className="text-lg font-bold">Daily report</span>
+            <span className="font-normal text-muted">
+              ({report.rows.length} row{report.rows.length === 1 ? '' : 's'})
+            </span>
+            <span aria-hidden="true" className="ml-auto text-muted">
+              {reportOpen ? '\u25be' : '\u25b8'}
+            </span>
+          </button>
+        </h2>
+
+        {reportOpen && (
+          <div
+            id="daily-report-panel"
+            className="border-t border-border p-5 pt-5"
+          >
+            {/* Media number — what the editor needs first. */}
+            <div className="rounded-xl border-2 border-accent bg-accent/5 p-4">
+              <label className="block">
+                <span className="block text-sm font-bold uppercase tracking-wide text-accent-strong">
+                  Hard disk / media no.
+                </span>
+                <input
+                  className={`${inputBase} mt-1.5 text-xl font-bold tabular-nums`}
+                  value={report.hardDiskNumber}
+                  placeholder="HDD-04 / CARD-A2"
+                  onChange={(e) =>
+                    patchReport({ hardDiskNumber: e.target.value })
+                  }
+                />
+              </label>
+              <p className="mt-2 text-sm text-muted">
+                The editors find the day&apos;s footage by this number.
+              </p>
+            </div>
+
+            {/* Rows */}
+            <div className="mb-4 mt-6 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-base font-bold">Scenes shot</h3>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={pullFromScenes}
+                  className="min-h-[44px] rounded-lg border border-border px-3 font-semibold text-foreground active:scale-[0.98]"
+                >
+                  Pull from scenes
+                </button>
+                <button
+                  type="button"
+                  onClick={addReportRow}
+                  className="min-h-[44px] rounded-lg border border-accent px-3 font-semibold text-accent active:scale-[0.98]"
+                >
+                  + Add row
+                </button>
+              </div>
+            </div>
+
+            {report.rows.length === 0 ? (
+              <p className="text-muted">
+                No report rows yet. Pull them from the scene list, or add one by
+                hand.
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-4">
+                {report.rows.map((row) => (
+                  <li
+                    key={row.id}
+                    className="rounded-xl border border-border bg-background/60 p-4"
+                  >
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-6">
+                      <div className="sm:col-span-2">
+                        <Field label="Scene #">
+                          <input
+                            className={inputBase}
+                            value={row.sceneNumber}
+                            placeholder="12A"
+                            onChange={(e) =>
+                              updateReportRow(row.id, {
+                                sceneNumber: e.target.value,
+                              })
+                            }
+                          />
+                        </Field>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <Field label="Shot #">
+                          <input
+                            className={inputBase}
+                            value={row.shotNumber}
+                            placeholder="7"
+                            onChange={(e) =>
+                              updateReportRow(row.id, {
+                                shotNumber: e.target.value,
+                              })
+                            }
+                          />
+                        </Field>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <Field label="OK takes">
+                          <input
+                            type="number"
+                            min={0}
+                            inputMode="numeric"
+                            className={inputBase}
+                            value={row.okTakes ?? ''}
+                            onChange={(e) =>
+                              updateReportRow(row.id, {
+                                okTakes:
+                                  e.target.value === ''
+                                    ? undefined
+                                    : Number(e.target.value),
+                              })
+                            }
+                          />
+                        </Field>
+                      </div>
+                      <div className="sm:col-span-6">
+                        <Field label="Description">
+                          <input
+                            className={inputBase}
+                            value={row.description}
+                            placeholder="INT. Office — the confrontation"
+                            onChange={(e) =>
+                              updateReportRow(row.id, {
+                                description: e.target.value,
+                              })
+                            }
+                          />
+                        </Field>
+                      </div>
+                      <div className="sm:col-span-6">
+                        <Field label="Artists (comma-separated)">
+                          <input
+                            className={inputBase}
+                            value={row.artists}
+                            placeholder="Jane Doe, Ravi Kumar"
+                            onChange={(e) =>
+                              updateReportRow(row.id, {
+                                artists: e.target.value,
+                              })
+                            }
+                          />
+                        </Field>
+                      </div>
+                      <div className="sm:col-span-6">
+                        <Field label="Remarks (optional)">
+                          <input
+                            className={inputBase}
+                            value={row.remarks ?? ''}
+                            placeholder="Sound unusable, retake tomorrow"
+                            onChange={(e) =>
+                              updateReportRow(row.id, {
+                                remarks: e.target.value,
+                              })
+                            }
+                          />
+                        </Field>
+                      </div>
+                    </div>
+                    <div className="mt-3 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => removeReportRow(row.id)}
+                        className="min-h-[44px] rounded-lg px-3 font-medium text-danger active:scale-[0.98]"
+                      >
+                        Remove row
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <div className="mt-6">
+              <Field label="General remarks (optional)">
+                <textarea
+                  className={`${inputBase} min-h-[96px] resize-y`}
+                  value={report.generalRemarks ?? ''}
+                  placeholder="Wrapped 40 min late, rain cover used, 2 scenes carried to tomorrow…"
+                  onChange={(e) =>
+                    patchReport({ generalRemarks: e.target.value })
+                  }
+                />
+              </Field>
+            </div>
+
+            <Link
+              href={`/s/${id}/report`}
+              className="mt-4 inline-block font-semibold text-accent"
+            >
+              Open the report view →
+            </Link>
+          </div>
         )}
       </section>
 
