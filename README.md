@@ -54,7 +54,7 @@ Browser                             Server
 ┌──────────────────────────┐        ┌─────────────────────────┐
 │ localStorage             │        │ Route Handlers          │
 │  callsheet:index  (list) │◀────▶ │  POST /api/sheets       │
-│  cache:sheet:<id>  full) │        │  GET  /api/sheets/[id]  │
+│  cache:sheet:<id> (full) │        │  GET  /api/sheets/[id]  │
 │  me:sheet:<id>  ("me")   │        │  PUT  /api/sheets/[id]  │
 └──────────────────────────┘        └───────────┬─────────────┘
                                                  │

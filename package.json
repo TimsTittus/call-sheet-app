@@ -9,14 +9,17 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@ai-sdk/groq": "^4.0.95",
     "@serwist/turbopack": "9.6.0",
     "@upstash/redis": "^1.41.1",
+    "ai": "^7.1.5",
     "clsx": "^2.1.1",
     "nanoid": "^6.0.2",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "serwist": "9.6.0"
+    "serwist": "9.6.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
