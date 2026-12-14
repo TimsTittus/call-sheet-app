@@ -15,6 +15,7 @@ import type {
 import { cacheSheet, getCachedSheet, saveLocalSheetMeta } from '@/lib/storage';
 import { EditorSkeleton } from '@/app/_components/skeletons';
 import { EmptyState, StatusScreen } from '@/app/_components/status-screen';
+import AiImportPanel, { type ExtractedScene } from './ai-import-panel';
 
 const inputBase =
   'w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-base text-foreground placeholder:text-muted/60 focus:border-accent';
@@ -183,6 +184,35 @@ export default function EditorClient({
     setSheet((s) =>
       s ? { ...s, scenes: s.scenes.filter((sc) => sc.id !== sid) } : s
     );
+
+  /**
+   * Append AI-proposed scenes the user has already reviewed. Appends only —
+   * existing scenes keep their ids and their place, and nothing is saved until
+   * the user presses Save.
+   */
+  const importScenes = (incoming: ExtractedScene[]) => {
+    if (incoming.length === 0) return;
+    setSheet((s) =>
+      s
+        ? {
+            ...s,
+            scenes: [
+              ...s.scenes,
+              ...incoming.map((sc) => ({
+                id: nanoid(6),
+                number: sc.number,
+                description: sc.description,
+                time: sc.time,
+                status: 'scheduled' as SceneStatus,
+              })),
+            ],
+          }
+        : s
+    );
+    flashToast(
+      `Added ${incoming.length} scene${incoming.length === 1 ? '' : 's'}`
+    );
+  };
 
   const addCast = () =>
     setSheet((s) =>
@@ -591,6 +621,8 @@ export default function EditorClient({
             ))}
           </ul>
         )}
+
+        <AiImportPanel onImport={importScenes} />
       </section>
 
       {/* Cast */}
