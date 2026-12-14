@@ -153,18 +153,18 @@ export default function EditorClient({
     setSheet((s) =>
       s
         ? {
-            ...s,
-            scenes: [
-              ...s.scenes,
-              {
-                id: nanoid(6),
-                number: '',
-                description: '',
-                time: '',
-                status: 'scheduled',
-              },
-            ],
-          }
+          ...s,
+          scenes: [
+            ...s.scenes,
+            {
+              id: nanoid(6),
+              number: '',
+              description: '',
+              time: '',
+              status: 'scheduled',
+            },
+          ],
+        }
         : s
     );
 
@@ -172,11 +172,11 @@ export default function EditorClient({
     setSheet((s) =>
       s
         ? {
-            ...s,
-            scenes: s.scenes.map((sc) =>
-              sc.id === sid ? { ...sc, ...patch } : sc
-            ),
-          }
+          ...s,
+          scenes: s.scenes.map((sc) =>
+            sc.id === sid ? { ...sc, ...patch } : sc
+          ),
+        }
         : s
     );
 
@@ -195,18 +195,18 @@ export default function EditorClient({
     setSheet((s) =>
       s
         ? {
-            ...s,
-            scenes: [
-              ...s.scenes,
-              ...incoming.map((sc) => ({
-                id: nanoid(6),
-                number: sc.number,
-                description: sc.description,
-                time: sc.time,
-                status: 'scheduled' as SceneStatus,
-              })),
-            ],
-          }
+          ...s,
+          scenes: [
+            ...s.scenes,
+            ...incoming.map((sc) => ({
+              id: nanoid(6),
+              number: sc.number,
+              description: sc.description,
+              time: sc.time,
+              status: 'scheduled' as SceneStatus,
+            })),
+          ],
+        }
         : s
     );
     flashToast(
@@ -218,12 +218,12 @@ export default function EditorClient({
     setSheet((s) =>
       s
         ? {
-            ...s,
-            cast: [
-              ...s.cast,
-              { id: nanoid(6), name: '', character: '', callTime: '' },
-            ],
-          }
+          ...s,
+          cast: [
+            ...s.cast,
+            { id: nanoid(6), name: '', character: '', callTime: '' },
+          ],
+        }
         : s
     );
 
@@ -231,9 +231,9 @@ export default function EditorClient({
     setSheet((s) =>
       s
         ? {
-            ...s,
-            cast: s.cast.map((c) => (c.id === cid ? { ...c, ...patch } : c)),
-          }
+          ...s,
+          cast: s.cast.map((c) => (c.id === cid ? { ...c, ...patch } : c)),
+        }
         : s
     );
 
@@ -622,7 +622,10 @@ export default function EditorClient({
           </ul>
         )}
 
-        <AiImportPanel onImport={importScenes} />
+        <AiImportPanel
+          onImport={importScenes}
+          currentScenes={scenes.map((s) => ({ number: s.number }))}
+        />
       </section>
 
       {/* Cast */}

@@ -33,8 +33,11 @@ const nextRowId = () => `r${rowSeq++}`;
  */
 export default function AiImportPanel({
   onImport,
+  currentScenes = [],
 }: {
   onImport: (scenes: ExtractedScene[]) => void;
+  /** The sheet's current scenes — sent as numbering context only ({ number }). */
+  currentScenes?: { number: string }[];
 }) {
   // null while we don't yet know, so the button doesn't flash in and out.
   const [enabled, setEnabled] = useState<boolean | null>(null);
@@ -77,7 +80,10 @@ export default function AiImportPanel({
       const res = await fetch('/api/ai/extract-scenes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({
+          text,
+          recentScenes: currentScenes.map((s) => ({ number: s.number })),
+        }),
       });
       const data = (await res.json().catch(() => ({}))) as {
         scenes?: ExtractedScene[];
