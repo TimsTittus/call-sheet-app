@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 /** One scene as proposed by the model — the shape /api/ai/extract-scenes returns. */
 export interface ExtractedScene {
@@ -47,6 +47,20 @@ export default function AiImportPanel({
   const [error, setError] = useState<string | null>(null);
   const [rows, setRows] = useState<ReviewRow[] | null>(null);
 
+  // Voice input. The transcript is appended to the same textarea the AD then
+  // reviews and extracts, so dictating is just a faster way of typing.
+  const [recording, setRecording] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const [micError, setMicError] = useState<string | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<BlobPart[]>([]);
+  const streamRef = useRef<MediaStream | null>(null);
+
+  const micSupported =
+    typeof navigator !== 'undefined' &&
+    !!navigator.mediaDevices?.getUserMedia &&
+    typeof MediaRecorder !== 'undefined';
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -64,13 +78,111 @@ export default function AiImportPanel({
     };
   }, []);
 
+  /** Ends the mic capture, so the browser's recording indicator goes out. */
+  function releaseMic() {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+  }
+
+  /** Stops a recording in progress and throws the audio away. */
+  function cancelRecording() {
+    const rec = recorderRef.current;
+    if (rec) {
+      // Drop the handlers first: a cancelled take must not upload or append.
+      rec.ondataavailable = null;
+      rec.onstop = null;
+      if (rec.state === 'recording') rec.stop();
+    }
+    recorderRef.current = null;
+    chunksRef.current = [];
+    releaseMic();
+    setRecording(false);
+  }
+
   function reset() {
+    cancelRecording();
     setOpen(false);
     setText('');
     setRows(null);
     setError(null);
     setBusy(false);
+    setTranscribing(false);
+    setMicError(null);
   }
+
+  async function startRecording() {
+    setMicError(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
+      chunksRef.current = [];
+      const preferred = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
+      const mimeType = preferred.find((t) => MediaRecorder.isTypeSupported?.(t));
+      const rec = new MediaRecorder(stream, {
+        ...(mimeType ? { mimeType } : {}),
+        audioBitsPerSecond: 32000, // speech-grade, keeps the upload tiny
+      });
+      rec.ondataavailable = (e) => {
+        if (e.data.size > 0) chunksRef.current.push(e.data);
+      };
+      rec.onstop = handleStop;
+      recorderRef.current = rec;
+      rec.start();
+      setRecording(true);
+      // Safety cap: an upload has to stay under the serverless body limit.
+      window.setTimeout(() => {
+        if (rec.state === 'recording') rec.stop();
+      }, 90_000);
+    } catch {
+      releaseMic();
+      setMicError('Microphone blocked. Allow mic access, or type your notes.');
+    }
+  }
+
+  function stopRecording() {
+    if (recorderRef.current?.state === 'recording') recorderRef.current.stop();
+  }
+
+  async function handleStop() {
+    setRecording(false);
+    releaseMic();
+
+    const type = recorderRef.current?.mimeType || 'audio/webm';
+    const blob = new Blob(chunksRef.current, { type });
+    chunksRef.current = [];
+    if (blob.size === 0) return;
+
+    const ext = type.includes('mp4') ? 'mp4' : type.includes('ogg') ? 'ogg' : 'webm';
+    const fd = new FormData();
+    fd.append('audio', blob, `recording.${ext}`);
+
+    setTranscribing(true);
+    try {
+      const res = await fetch('/api/ai/transcribe', { method: 'POST', body: fd });
+      const data = (await res.json().catch(() => ({}))) as {
+        text?: string;
+        error?: string;
+      };
+      if (!res.ok) {
+        setMicError(data.error ?? 'Transcription failed.');
+        return;
+      }
+      const t = (data.text ?? '').trim();
+      if (!t) {
+        setMicError('Nothing was picked up. Try again or type the notes.');
+        return;
+      }
+      // Append, never replace: the AD can dictate scene by scene and keep editing.
+      setText((prev) => (prev ? `${prev.trimEnd()}\n${t}` : t));
+    } catch {
+      setMicError('Transcription failed. Try again or type the notes.');
+    } finally {
+      setTranscribing(false);
+    }
+  }
+
+  // Release the mic if the panel unmounts mid-recording.
+  useEffect(() => releaseMic, []);
 
   async function extract() {
     setBusy(true);
@@ -168,8 +280,39 @@ export default function AiImportPanel({
         placeholder={PLACEHOLDER}
         onChange={(e) => setText(e.target.value)}
       />
+      {micSupported && (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={recording ? stopRecording : startRecording}
+            disabled={transcribing}
+            aria-label={recording ? 'Stop recording' : 'Record scene notes'}
+            className={`min-h-[44px] rounded-lg border px-3 font-semibold active:scale-[0.98] disabled:opacity-50 ${
+              recording
+                ? 'border-danger text-danger'
+                : 'border-border text-muted'
+            }`}
+          >
+            {transcribing
+              ? 'Transcribing…'
+              : recording
+                ? '\u25CF Recording — tap to stop'
+                : '\u{1F3A4} Record notes'}
+          </button>
+          <span aria-live="polite" className="text-xs text-muted">
+            {recording ? 'Stops on its own after 90 seconds.' : ''}
+          </span>
+        </div>
+      )}
+
+      {micError && (
+        <p role="alert" className="mt-2 text-sm font-medium text-danger">
+          {micError}
+        </p>
+      )}
+
       <p className="mt-2 text-xs text-muted">
-        Only the text you paste is sent to the AI provider.
+        Text and audio you record are sent to the AI provider for processing.
       </p>
 
       <div className="mt-3">
