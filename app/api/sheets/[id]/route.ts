@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { readSheet, writeSheet } from '@/lib/store';
+import { deleteSheet, readSheet, writeSheet } from '@/lib/store';
 import type { CallSheet } from '@/lib/types';
 
 // GET /api/sheets/[id] → the CallSheet, or 404.
@@ -50,4 +50,17 @@ export async function PUT(
   await writeSheet(updated);
 
   return NextResponse.json(updated);
+}
+
+// DELETE /api/sheets/[id] → removes the sheet, then 204 No Content.
+// Idempotent on purpose: a sheet that is already gone still answers 204, so a
+// retry after a dropped response doesn't show the user a spurious failure.
+export async function DELETE(
+  _req: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+  await deleteSheet(id);
+
+  return new NextResponse(null, { status: 204 });
 }

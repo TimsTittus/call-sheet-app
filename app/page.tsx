@@ -63,20 +63,22 @@ export default function HomePage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-md px-4 py-8 sm:py-12">
-      <header className="mb-6">
-        <h1 className="text-3xl font-bold tracking-tight">Call sheets</h1>
-        <p className="mt-1 text-muted">Where to be and when.</p>
-      </header>
+    <main className="mx-auto w-full max-w-md px-4 py-8 sm:py-12 lg:max-w-5xl">
+      <header className="mb-6 flex flex-col gap-4 sm:mb-8 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">Call sheets</h1>
+          <p className="mt-1 text-muted">Where to be and when.</p>
+        </div>
 
-      <button
-        type="button"
-        onClick={createSheet}
-        disabled={creating}
-        className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 py-4 text-lg font-semibold text-white shadow-sm transition active:scale-[0.99] hover:bg-accent-strong disabled:opacity-60"
-      >
-        {creating ? 'Creating…' : '+ New call sheet'}
-      </button>
+        <button
+          type="button"
+          onClick={createSheet}
+          disabled={creating}
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 py-4 text-lg font-semibold text-white shadow-sm transition active:scale-[0.99] hover:bg-accent-strong disabled:opacity-60 lg:w-auto lg:shrink-0 lg:px-6 lg:py-3.5 lg:text-base"
+        >
+          {creating ? 'Creating…' : '+ New call sheet'}
+        </button>
+      </header>
 
       {error && (
         <p className="mt-3 rounded-lg bg-red-50 px-4 py-3 text-danger" role="alert">
@@ -97,7 +99,7 @@ export default function HomePage() {
             </p>
           </div>
         ) : (
-          <ul className="flex flex-col gap-3">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {sheets.map((s) => (
               <li
                 key={s.id}

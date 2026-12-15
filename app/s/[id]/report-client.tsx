@@ -230,7 +230,6 @@ export default function ReportClient({
       )}
 
       <article className="dpr rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-7">
-        {/* Shoot header */}
         <header className="dpr-keep">
           <p className="text-xs font-semibold uppercase tracking-widest text-muted">
             Daily Production Report
@@ -274,7 +273,6 @@ export default function ReportClient({
           </p>
         </section>
 
-        {/* Report rows */}
         <section className="mt-6">
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">
             Scenes shot{' '}

@@ -39,3 +39,15 @@ export async function writeSheet(sheet: CallSheet): Promise<void> {
   }
   await redis.set(key(sheet.id), sheet);
 }
+
+/**
+ * Remove a sheet for good. Deleting one that isn't there is not an error:
+ * both backends treat it as a no-op, which keeps DELETE idempotent.
+ */
+export async function deleteSheet(id: string): Promise<void> {
+  if (!hasRedis) {
+    memStore.delete(id);
+    return;
+  }
+  await redis.del(key(id));
+}

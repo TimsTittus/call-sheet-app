@@ -10,9 +10,7 @@ import { EmptyState, StatusScreen } from '@/app/_components/status-screen';
 
 type LoadStatus = 'loading' | 'ready' | 'notfound' | 'offline';
 
-// ---------------------------------------------------------------------------
 // Formatting helpers. All times are treated as the shoot's local time.
-// ---------------------------------------------------------------------------
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIME_RE = /^(\d{1,2}):(\d{2})$/;
@@ -69,10 +67,8 @@ function formatCountdown(ms: number): string {
   return `${mins}m`;
 }
 
-// ---------------------------------------------------------------------------
 // Timeline model: scenes and cast calls merged, sorted ascending by time.
 // Entries with no time sink to the bottom.
-// ---------------------------------------------------------------------------
 
 type TimelineItem =
   | { key: string; kind: 'scene'; time: string; scene: Scene }
@@ -282,7 +278,6 @@ export default function ViewerClient({
         </div>
       )}
 
-      {/* Header card */}
       <section className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
         <h1 className="text-2xl font-bold leading-tight">
           {shoot.title || 'Untitled call sheet'}
@@ -322,7 +317,6 @@ export default function ViewerClient({
         )}
       </section>
 
-      {/* "That's me" chips */}
       {cast.length > 0 && (
         <section className="mt-5">
           <div className="mb-2 flex items-center justify-between">
@@ -365,7 +359,6 @@ export default function ViewerClient({
         </section>
       )}
 
-      {/* Pinned personal card */}
       {selectedCast && (
         <section className="mt-4 rounded-2xl border-2 border-accent bg-surface p-5 shadow-sm">
           <p className="text-sm font-semibold uppercase tracking-wide text-accent">
@@ -391,7 +384,6 @@ export default function ViewerClient({
         </section>
       )}
 
-      {/* Timeline */}
       <section className="mt-6">
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">
           Day schedule
@@ -501,7 +493,6 @@ export default function ViewerClient({
         )}
       </section>
 
-      {/* Footer */}
       <footer className="mt-8 border-t border-border pt-5">
         <Link
           href={`/s/${id}/report`}

@@ -77,11 +77,30 @@ export function getCachedSheet(id: string): CallSheet | null {
   return readJSON<CallSheet | null>(cacheKey(id), null);
 }
 
-// ---------------------------------------------------------------------------
+/** Drop a sheet's cached copy. */
+export function removeCachedSheet(id: string): void {
+  if (!hasWindow()) return;
+  try {
+    window.localStorage.removeItem(cacheKey(id));
+  } catch {
+    // ignore private-mode / disabled-storage errors
+  }
+}
+
+/**
+ * Forget a sheet on this device: both its cached copy and its entry in the
+ * list. Used after the sheet has been deleted on the server — leaving either
+ * behind would resurrect it in "My call sheets" or in the editor's load, which
+ * prefers whichever copy is newer.
+ */
+export function forgetLocalSheet(id: string): void {
+  removeCachedSheet(id);
+  removeLocalSheetMeta(id);
+}
+
 // useSyncExternalStore adapter for the "My call sheets" list.
 // Reading localStorage this way (not in an effect) avoids hydration gaps and
 // keeps the list reactive to changes from this tab or another one.
-// ---------------------------------------------------------------------------
 
 const EMPTY_LIST: LocalSheetMeta[] = [];
 let snapshotRaw: string | null = null;
